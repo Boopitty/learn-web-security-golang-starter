@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/bootdotdev/learn-web-security/internal/database/dbgen"
@@ -20,6 +21,8 @@ const defaultSessionTTL = 30 * 24 * time.Hour
 var ErrEmailExists = errors.New("an account already exists for that email")
 
 func NormalizeEmail(email string) string {
+	email = strings.TrimSpace(email)
+	email = strings.ToLower(email)
 	return email
 }
 
@@ -191,6 +194,12 @@ func (store *Store) CurrentSession(ctx context.Context, token string) (CurrentSe
 	expiresAt, err := time.Parse(time.RFC3339, row.ExpiresAt)
 	if err != nil || !store.now().Before(expiresAt) {
 		return CurrentSession{}, false, nil
+	}
+	if row.RevokedAt != nil {
+		revokedAt, err := time.Parse(time.RFC3339, *row.RevokedAt)
+		if err != nil || !revokedAt.IsZero() {
+			return CurrentSession{}, false, err
+		}
 	}
 	user, found, err := store.FindUserByID(ctx, row.UserID)
 	if err != nil || !found {
