@@ -10,6 +10,7 @@ import (
 
 	"github.com/bootdotdev/learn-web-security/internal/accounts"
 	"github.com/bootdotdev/learn-web-security/internal/auth/mfa"
+	"github.com/bootdotdev/learn-web-security/internal/auth/passwords"
 	"github.com/bootdotdev/learn-web-security/internal/auth/sessions"
 	"github.com/bootdotdev/learn-web-security/internal/httpx"
 	"github.com/bootdotdev/learn-web-security/internal/logging"
@@ -86,6 +87,16 @@ func (handler *Handler) UpdateEmail(responseWriter http.ResponseWriter, request 
 		if err := handler.renderPage(responseWriter, http.StatusBadRequest, current, "Email is required."); err != nil {
 			handler.internalError(responseWriter, request, err)
 		}
+		return
+	}
+	password, err := httpx.FormValue(request, "currentPassword")
+	if err != nil {
+		handler.errorPage(responseWriter, http.StatusBadRequest, "Invalid Request", "The submitted form is invalid.")
+		return
+	}
+	verified := passwords.Verify(password, current.User.PasswordHash)
+	if !verified {
+		handler.errorPage(responseWriter, http.StatusForbidden, "Forbidden", "Re-enter your current password to change your email.")
 		return
 	}
 	existingUser, found, err := handler.accountStore.FindUserByEmail(request.Context(), email)
